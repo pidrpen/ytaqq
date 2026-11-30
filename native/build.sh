@@ -42,6 +42,7 @@ OUT="$PUB"
 [ "$DEV" = 1 ] && OUT="$ROOT/build/dev" && mkdir -p "$OUT"
 # предупреждение компилятора — это ошибка: сейчас их ноль, пусть так и будет
 CFLAGS="-O2 -Wall -Werror -Wno-unknown-pragmas"
+WEBVIEW_FLAGS="-DCP_WEBVIEW2=1 -isystem ../build/webview2"
 # -s при сборке: без отладочных символов exe меньше примерно на 0,7 МБ — быстрее качается обновление
 
 for tool in "$CC" "$RC" "$PY"; do
@@ -72,10 +73,11 @@ else
 fi
 # мост «Союза» cp-soyuz.exe — готовый exe в репозитории (CI его не собирает): хеш обязан сойтись
 "$PY" "$HERE/check_bridge.py"
+"$PY" "$HERE/prepare_webview2.py"
 # помощник распознавания зашит в exe ресурсом, поэтому собирается первым
 $CC $CFLAGS -o CursorPadOcr.exe ocr_module.c -lole32 -lruntimeobject -luser32 -municode -s -Wl,--no-insert-timestamp $LDX
-$RC cursorpad.rc -O coff -o "$TMP/cursorpad.res"
-$CC $CFLAGS -finput-charset=UTF-8 -o "$OUT/CursorPad.exe" cursorpad.c "$TMP/cursorpad.res" \
+$RC -DCP_WEBVIEW2=1 cursorpad.rc -O coff -o "$TMP/cursorpad.res"
+$CC $CFLAGS $WEBVIEW_FLAGS -finput-charset=UTF-8 -o "$OUT/CursorPad.exe" cursorpad.c "$TMP/cursorpad.res" \
   -luser32 -lgdi32 -lshell32 -lole32 -loleaut32 -luuid -lcomctl32 -lwinhttp -ladvapi32 -lodbc32 -lcrypt32 -lcomdlg32 -lmsimg32 \
   -Wl,--subsystem,windows -municode -s -Wl,--no-insert-timestamp $LDX
 
