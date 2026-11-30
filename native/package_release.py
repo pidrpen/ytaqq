@@ -39,6 +39,9 @@ with zipfile.ZipFile(pub / 'CursorPad.zip', 'w', zipfile.ZIP_DEFLATED) as archiv
                          (native / 'cursorpad.manifest', 'CursorPad.exe.manifest'),
                          (native / 'README.txt', 'README.txt'), (native / 'AI_TOOLS.md', 'AI_TOOLS.md'),
                          (native / 'QWEN35.md', 'QWEN35.md'),
+                         (native / 'WEBVIEW2_LICENSE.txt', 'WEBVIEW2_LICENSE.txt'),
+                         (native / 'BROWSER.md', 'BROWSER.md'),
+                         (native / 'Open-browser.cmd', 'Open-browser.cmd'),
                          (native / 'ocr.ps1', 'ocr.ps1')]:
         entry = zipfile.ZipInfo(name, date)
         entry.compress_type = zipfile.ZIP_DEFLATED

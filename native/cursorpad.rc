@@ -157,3 +157,8 @@ END
 380 RCDATA "ai_avatar_atlas.png"
 381 RCDATA "ai_avatar_cat.png"
 382 RCDATA "ai_avatar_girl.png"
+
+#ifdef CP_WEBVIEW2
+406 RCDATA "../build/webview2/WebView2Loader.dll"
+407 RCDATA "WEBVIEW2_LICENSE.txt"
+#endif

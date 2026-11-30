@@ -27,11 +27,13 @@ try {
   if ($LASTEXITCODE -ne 0) { if ($Dev) { Write-Warning 'Tools pack does not match: rebuild it before a release' } else { throw 'Tools pack verification failed' } }
   & $python make_tables.py --check
   if ($LASTEXITCODE -ne 0) { if ($Dev) { Write-Warning 'tables_data.h does not match native/tables: python native/make_tables.py' } else { throw 'Built-in tables verification failed' } }
+  & $python prepare_webview2.py
+  if ($LASTEXITCODE -ne 0) { throw 'WebView2 SDK preparation failed' }
   & $compiler @flags -o CursorPadOcr.exe ocr_module.c -lole32 -lruntimeobject -luser32 -municode -s -static '-Wl,--no-insert-timestamp'
   if ($LASTEXITCODE -ne 0) { throw 'OCR helper compilation failed' }
-  & $resourceCompiler cursorpad.rc -O coff -o $resourceObject
+  & $resourceCompiler -DCP_WEBVIEW2=1 cursorpad.rc -O coff -o $resourceObject
   if ($LASTEXITCODE -ne 0) { throw 'Resource compilation failed' }
-  & $compiler @flags -o (Join-Path $releaseDir 'CursorPad.exe') cursorpad.c $resourceObject `
+  & $compiler @flags -DCP_WEBVIEW2=1 -isystem ../build/webview2 -o (Join-Path $releaseDir 'CursorPad.exe') cursorpad.c $resourceObject `
     -luser32 -lgdi32 -lshell32 -lole32 -loleaut32 -luuid -lcomctl32 -lwinhttp -ladvapi32 -lodbc32 -lcrypt32 -lcomdlg32 -lmsimg32 `
     '-Wl,--subsystem,windows' '-Wl,--no-insert-timestamp' -municode -s -static
   if ($LASTEXITCODE -ne 0) { throw 'CursorPad compilation failed' }

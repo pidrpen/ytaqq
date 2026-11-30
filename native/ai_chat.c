@@ -3506,20 +3506,25 @@ static LRESULT CALLBACK AcEditProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
   return CallWindowProcW(hwnd == g_acLog ? g_acLogOld : g_acEditOld, hwnd, msg, wParam, lParam);
 }
 
+#include "ai_browser.c" /* встроенный браузер и снимок по запросу, без инструментов агента */
+
 static void ac_layout(int W, int H) {
+  int fullW = W, chatX = br_layout(W, H);
+  W -= chatX;
   int pad = AC_PAD, gap = 8, inH = 76, statH = 20, sendW = 116, btnH = 32;
   /* шапка: название с чипом, «свернуть» и «закрыть» справа */
-  MoveWindow(g_acTitle, pad, 6, W - 2 * pad - 84, AC_HEAD_H - 12, TRUE);
-  MoveWindow(GetDlgItem(g_acWnd, ID_PANEL_MIN), W - pad - 76, (AC_HEAD_H - 30) / 2, 36, 30, TRUE);
-  MoveWindow(GetDlgItem(g_acWnd, ID_PANEL_CLOSE), W - pad - 36, (AC_HEAD_H - 30) / 2, 36, 30, TRUE);
+  MoveWindow(g_acTitle, pad, 6, fullW - 2 * pad - 84 - BR_HEADER_W - 4, AC_HEAD_H - 12, TRUE);
+  MoveWindow(g_brSwitch, fullW - pad - 84 - BR_HEADER_W, 9, BR_HEADER_W, 30, TRUE);
+  MoveWindow(GetDlgItem(g_acWnd, ID_PANEL_MIN), fullW - pad - 76, (AC_HEAD_H - 30) / 2, 36, 30, TRUE);
+  MoveWindow(GetDlgItem(g_acWnd, ID_PANEL_CLOSE), fullW - pad - 36, (AC_HEAD_H - 30) / 2, 36, 30, TRUE);
   /* карточка ввода внизу: поле, справа «Стоп» и «Отправить», под ними —
      строка мелких кнопок */
   int cardH = 10 + inH + 6 + AC_TOOL_H;
   int cardY = H - pad - cardH;
-  SetRect(&g_acInCard, pad, cardY, W - pad, H - pad);
-  int inX = pad + 12, inW = W - 2 * pad - 24 - sendW - 12;
+  SetRect(&g_acInCard, chatX + pad, cardY, chatX + W - pad, H - pad);
+  int inX = chatX + pad + 12, inW = W - 2 * pad - 24 - sendW - 12;
   MoveWindow(g_acIn, inX, cardY + 10, inW, inH, TRUE);
-  int sx = W - pad - 12 - sendW;
+  int sx = chatX + W - pad - 12 - sendW;
   MoveWindow(g_acSend, sx, cardY + 10 + inH - btnH, sendW, btnH, TRUE);
   /* «Стоп» — на месте «Отправить», пока ИИ думает (ac_busy); при плане нужны обе: «Отмена» над «Применить» */
   if (g_acPlanOn) MoveWindow(g_acStop, sx, cardY + 10, sendW, 28, TRUE);
@@ -3534,7 +3539,7 @@ static void ac_layout(int W, int H) {
     for (int i = 0; i < 6; i++)
       if (tools[i] && (i || showShot)) need += ac_tool_width(tools[i]) + 4;
     if (need > avail) g_acToolIcons = TRUE; /* узкое окно — только значки */
-    int x = pad + 8, ty = g_acToolTop + 4, th = AC_TOOL_H - 8;
+    int x = chatX + pad + 8, ty = g_acToolTop + 4, th = AC_TOOL_H - 8;
     for (int i = 0; i < 5; i++) {
       if (!tools[i] || (!i && !showShot)) continue;
       int w = ac_tool_width(tools[i]);
@@ -3543,7 +3548,7 @@ static void ac_layout(int W, int H) {
     }
     if (g_acSet) { /* «Настройки» — у правого края */
       int w = ac_tool_width(g_acSet);
-      MoveWindow(g_acSet, W - pad - 8 - w, ty, w, th, TRUE);
+      MoveWindow(g_acSet, chatX + W - pad - 8 - w, ty, w, th, TRUE);
     }
     for (int i = 0; i < 6; i++)
       if (tools[i]) InvalidateRect(tools[i], NULL, FALSE);
@@ -3551,28 +3556,28 @@ static void ac_layout(int W, int H) {
   /* над вводом: полоса подтверждения плана, картинка к вопросу, строка состояния */
   int y = cardY - gap;
   if (g_acPlanOn) {
-    SetRect(&g_acConfirm, pad, y - AC_CONFIRM_H, W - pad, y);
+    SetRect(&g_acConfirm, chatX + pad, y - AC_CONFIRM_H, chatX + W - pad, y);
     int bw = 116;
-    MoveWindow(g_acCancel, W - pad - 10 - bw, y - AC_CONFIRM_H + 8, bw, AC_CONFIRM_H - 16, TRUE);
-    MoveWindow(g_acApply, W - pad - 10 - bw * 2 - 8, y - AC_CONFIRM_H + 8, bw, AC_CONFIRM_H - 16, TRUE);
+    MoveWindow(g_acCancel, chatX + W - pad - 10 - bw, y - AC_CONFIRM_H + 8, bw, AC_CONFIRM_H - 16, TRUE);
+    MoveWindow(g_acApply, chatX + W - pad - 10 - bw * 2 - 8, y - AC_CONFIRM_H + 8, bw, AC_CONFIRM_H - 16, TRUE);
     y -= AC_CONFIRM_H + gap;
   } else {
     SetRectEmpty(&g_acConfirm);
   }
   if (g_acImg) {
-    MoveWindow(g_acThumb, pad, y - 80, 80, 80, TRUE);
+    MoveWindow(g_acThumb, chatX + pad, y - 80, 80, 80, TRUE);
     y -= 80 + gap;
   }
   ShowWindow(g_acThumb, g_acImg ? SW_SHOW : SW_HIDE);
-  MoveWindow(g_acStat, pad + 4, y - statH, W - 2 * pad - 8, statH, TRUE);
+  MoveWindow(g_acStat, chatX + pad + 4, y - statH, W - 2 * pad - 8, statH, TRUE);
   y -= statH + 4;
   /* лента — белая карточка между шапкой и тем, что над вводом */
   int logY = AC_HEAD_H + 12, logH = y - logY;
   if (logH < 60) logH = 60;
-  SetRect(&g_acLogCard, pad, logY, W - pad, logY + logH);
+  SetRect(&g_acLogCard, chatX + pad, logY, chatX + W - pad, logY + logH);
   /* поля сверху и снизу даёт карточка, а не RichEdit: при прокрутке он сдвигает
      и свою полосу полей, но не перерисовывает её — внизу оставался обрывок строки */
-  MoveWindow(g_acLog, pad + AC_CARD_IN, logY + AC_CARD_IN + 6, W - 2 * pad - 2 * AC_CARD_IN,
+  MoveWindow(g_acLog, chatX + pad + AC_CARD_IN, logY + AC_CARD_IN + 6, W - 2 * pad - 2 * AC_CARD_IN,
              logH - 2 * AC_CARD_IN - 12, TRUE);
   if (g_acRich) {
     SendMessageW(g_acLog, EM_SETRECT, 0, 0); /* прямоугольник текста — вся лента */
@@ -3592,7 +3597,7 @@ static LRESULT CALLBACK AcProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
   switch (msg) {
   case WM_GETMINMAXINFO: {
     MINMAXINFO *info = (MINMAXINFO *)lParam;
-    info->ptMinTrackSize.x = 500; info->ptMinTrackSize.y = 560;
+    info->ptMinTrackSize.x = g_brMode ? 900 : 500; info->ptMinTrackSize.y = 560;
     return 0;
   }
   case WM_NCHITTEST:
@@ -3649,7 +3654,19 @@ static LRESULT CALLBACK AcProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
     }
     break;
   case WM_SIZE:
-    ac_layout(LOWORD(lParam), HIWORD(lParam));
+    if (wParam == SIZE_MINIMIZED) br_visibility();
+    else ac_layout(LOWORD(lParam), HIWORD(lParam));
+    return 0;
+  case WM_MOVE:
+    br_resize();
+    return 0;
+  case WM_WINDOWPOSCHANGED: {
+    LRESULT result = DefWindowProcW(hwnd, msg, wParam, lParam);
+    br_visibility();
+    return result;
+  }
+  case WM_DESTROY:
+    br_destroy();
     return 0;
   case WM_DROPFILES: {
     wchar_t p[MAX_PATH] = L"";
@@ -3671,6 +3688,7 @@ static LRESULT CALLBACK AcProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
     }
     if (LOWORD(wParam) == ID_AC_IN && HIWORD(wParam) == EN_CHANGE) ac_in_scrollbar();
     if (HIWORD(wParam) != BN_CLICKED) break;
+    if (br_command(LOWORD(wParam))) return 0;
     switch (LOWORD(wParam)) {
     case ID_AC_SHOT: { /* скрепка: картинка из файла, снимок области экрана, из буфера — как в мини-чате */
       RECT br;
@@ -3818,6 +3836,7 @@ static void ac_create(void) {
   round_corners(g_acWnd);
   mk_btn(g_acWnd, L"×", ID_PANEL_CLOSE);
   mk_btn(g_acWnd, L"–", ID_PANEL_MIN);
+  g_brSwitch = mk_btn(g_acWnd, L"Браузер", ID_BR_MODE);
   /* заголовок рисует окно (ac_draw_title): название и «чип» с источником */
   g_acTitle = CreateWindowExW(0, L"STATIC", g_aiProvider ? L"Мини-ИИ · Z.ai API" : L"Мини-ИИ · на этом компьютере", WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
                               0, 0, 10, 10, g_acWnd, (HMENU)(INT_PTR)ID_AC_TITLE, g_inst, NULL);
@@ -3902,6 +3921,7 @@ static void ac_retheme(void) {
   SendMessageW(g_acLog, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
   SendMessageW(g_acStat, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
   if (g_acN) ac_redraw();
+  br_retheme();
   RedrawWindow(g_acWnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
   am_retheme(); /* мини-чат — в тех же цветах и шрифтах */
 }
@@ -3926,6 +3946,13 @@ static void aichat_show_full(void) {
     if (!ai_ready()) ac_status(ai_status_text(g_aiOn ? AI_NO_MODEL : AI_OFF));
     else if (!GetWindowTextLengthW(g_acStat)) ac_status(L"Enter — отправить · Shift+Enter — новая строка");
   }
+}
+
+/* Отдельный пункт «Ещё → ИИ → Браузер с ИИ» всегда раскрывает большой чат,
+   даже если включён помощник у курсора. Повторный выбор не закрывает сайт. */
+static void aichat_browser_show(void) {
+  aichat_show_full();
+  if (g_acWnd && !g_brMode) br_command(ID_BR_MODE);
 }
 
 /* пункт «Спросить ИИ» в «Ещё», двойной щелчок по роботу: помощник на столе —

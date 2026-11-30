@@ -6855,13 +6855,29 @@ static void update_engine_buttons(void) {
   if (g_btnFiles) SetWindowTextW(g_btnFiles, g_engineForce == 5 ? L"● Файлы" : L"Файлы");
 }
 
-static BOOL ensure_single_instance(void) {
+static BOOL ensure_single_instance(BOOL openBrowser) {
   g_mutex = CreateMutexW(NULL, TRUE, L"Local\\CursorPad.SingleInstance");
   if (g_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND w = NULL;
     for (int i = 0; i < 8 && !w; i++) {
       w = FindWindowW(L"CursorPadWindow", NULL);
       if (!w) Sleep(50);
+    }
+    if (openBrowser) {
+      /* Старые сборки имеют тот же mutex и окно. Не будим их молча:
+         пользователь должен видеть, почему браузер не появился. */
+      if (w && GetPropW(w, CP_BROWSER_WINDOW_PROP) && PostMessageW(w, WM_SHOW_BROWSER, 0, 0)) {
+        CloseHandle(g_mutex);
+        g_mutex = NULL;
+        return FALSE;
+      }
+      CloseHandle(g_mutex);
+      g_mutex = NULL;
+      MessageBoxW(NULL, L"Уже запущен CursorPad без доступного режима браузера.\n"
+                         L"Нажмите правой кнопкой на его значок в трее → «Выход», "
+                         L"затем снова запустите Open-browser.cmd из новой папки.",
+                  L"CursorPad — браузер с ИИ", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+      return FALSE;
     }
     if (w) {
       PostMessageW(w, WM_SHOW_PAD, 0, 0);
