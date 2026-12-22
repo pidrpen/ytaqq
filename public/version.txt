@@ -1,7 +1,13 @@
-2026111102
-2026.11.11.2
-sha256 f2310b6bc3ca0e9805a6c9cc97867e78675ec4a370240de85aa4dd9b73292be3
-== 0 signature-rsa-sha256 WcilZm8n/B4+Ub9Nyx9zNyoAUm9yqIzH69RV2cFABib5WBhprZhwsHyuRxaKcp2khx4YHnuTupWnEIowduIs5TXRab6hlZU3+IEHP+i28Sf00dF6+Uzff/zrnMvyBgBnLWgaBR5jxB3xtzVAJzT1yPZV0eoZvjX1Qi1MpcYdqD35TB5b6mec8DnuKU0f4bspAe+iKix6NTPlqXhGKm45AmW+e5Mhepc+uKB+JVJ7gOTkqaWGYdUtvDQAhzoen0seXiw+bkXbZsi7ZCL9n/awPARbqgk1sMBkot99vGNXONl0G+bC+6y5srVGgo87ZIr7uYmfMPUkUuYSOipqcGbsAHr/rP1wmi6UV9TL4cMdL76Xy9FLpoElWHZYGu6tip+6eNGgObShWHApBAxMU82usTWLljGEAJI9ToMF0IjCp/2PGD217WpnsSu4rSVahvkX1UhBOaWFDwsjUujvd5vRt6IdOxbrxWnZR4xRS0+9kpxZ8iw75yH79T7qWs3XPVEG
+2026122202
+2026.12.22.2
+sha256 8e4f684fbcdf7e6e506d4f079b049da06a672b332cedcc30d56373271335242a
+== 0 signature-rsa-sha256 EvzQhr5/px2Yag0E2V3+CSGXC6g5Rx1MOpdyWwa/Ku5BiGUNU5LHn4E8ROj9HNW9QqpX/aGk/fcjzLfa6/G1uPn0QJI9sw1bz8Qv3biSdfnoGKyKirZ/HHOmB/XWtKb/Fm+ZboHF2y6EoigObXG73Xa/qE9x/mDoTIQ1jKpvL8/JAM6LT7MSlsiHdUXd3hThywMCqn1jSMZbSVRZRxu+BOBox1B/Xdkr6Nu8APfp94JXbAupeS4/gknQCQncwGokP5ZYC8pKcgf4UcsG3EUkkOcJyppVZAnNSJKSIc9ca45nt6RDWE1bhQMs7u+nXvCm6kQcUe2vRcmo1wT8gXbdAVrlei53+J7RP0R4XY4rv4a7PBjlMZxYMfmiBSo/Nm7EIWOEhx3c4L5H5lrP3/5qinr3YW0AlNVMR2S9xCsx60S2NOBuCLI7Fl+3u1hlgeRSY6/UMAseVTf3GBNfmg71xa+LMtVpRsouYvZK5rHObbBhynenphsNzqV8a9VqKWqX
+== 2026.12.22.2
+Новый рабочий стол с заметками, поиском, инженерными инструментами и тестовым построением 3D. В «Настройки → Кастомизация → Вид приложения» выберите «Панель», «У курсора» или «Классика». Выбор сохраняется. К нему можно вернуться через меню значка у часов.
+
+== 2026.12.22.1
+В окне «Распознать чертёж» — «3D (тест)». Без выделения открывается пример, с выделенным листом — измерение прямоугольной пластины с двумя одинаковыми отверстиями. Введите длину и толщину, проверьте размеры и экспортируйте STEP, STL или GLB. Нужен современный браузер. Модуль входит в EXE, работает локально. Модель предварительная.
+
 == 2026.11.11.2
 В окне «ЭСИ и ТП» появился лист «Переходы»: у каждой операции — её переходы по порядку, с основным (То) и вспомогательным (Тв) временем в минутах. Переходы можно вставить на лист таблицей (Ctrl+V: № операции, текст, То), загрузить из книги Excel — в шаблоне («Ещё ▾ → Шаблон Excel…») для них свой лист — и отправить в «Союз» вместе с ТП: переходы встают в операции версии ТП, а То и Тв операции становятся суммой переходов. Если у операции в «Союзе» переходы уже есть, они не трогаются. «Проверить» покажет переходы, у которых нет операции на листе «Операции». Для этого администратору «Союза» нужно один раз поставить файл конфига «CursorPad — Союз» 1.0.0.15 вместо 1.0.0.14; со старым конфигом переходы не отправляются, и «Проверить» об этом предупредит. С живым «Союзом» не проверялось.
 
