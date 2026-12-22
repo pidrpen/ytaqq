@@ -520,14 +520,21 @@ static BOOL http_get_to_file(const wchar_t *host, const wchar_t *path, const wch
       break;
     }
     if (!avail) break;
-    if (total + avail > maxn) {
+    if (avail > maxn - total) {
       ok = FALSE;
-      upd_fail(L"Файл слишком большой", 0);
+      upd_log(L"  %s → размер ответа больше лимита %lu байт", host, maxn);
+      _snwprintf(g_updErr, 240, L"%s → ответ превышает лимит %lu байт", host, maxn);
+      g_updErr[239] = 0;
       break;
     }
     char chunk[16384];
     DWORD want = avail > sizeof(chunk) ? (DWORD)sizeof(chunk) : avail;
-    if (!WinHttpReadData(req, chunk, want, &got) || !got) break;
+    if (!WinHttpReadData(req, chunk, want, &got)) {
+      ok = FALSE;
+      upd_fail(L"Обрыв при чтении ответа", GetLastError());
+      break;
+    }
+    if (!got) break;
     if (!WriteFile(f, chunk, got, &w, NULL) || w != got) {
       ok = FALSE;
       upd_fail(L"Не записался временный файл", GetLastError());
@@ -571,8 +578,14 @@ static BOOL fetch_from(int i, const wchar_t *kind, const wchar_t *dest, DWORD ma
     _snwprintf(path, 420, L"%s?t=%lu", base, GetTickCount());
   else
     lstrcpynW(path, base, 420);
-  if (!http_get_to_file(kUpdSrc[i].host, path, dest, maxn, kUpdSrc[i].hdr)) return FALSE;
-  if (kUpdSrc[i].api && !unwrap_github_json(dest, maxn)) {
+  /* Fetch the actual EXE from Contents. The JSON blob representation is
+     larger than the binary and previously exhausted the same 16 MiB limit. */
+  BOOL rawExe = kUpdSrc[i].api && kind[0] == L'e';
+  const wchar_t *hdr = rawExe ? L"Accept: application/vnd.github.raw+json\r\nX-GitHub-Api-Version: 2022-11-28" : kUpdSrc[i].hdr;
+  if (rawExe && g_updPinned && g_updPin[0])
+    _snwprintf(path, 420, L"%s?ref=%s", base, g_updPin);
+  if (!http_get_to_file(kUpdSrc[i].host, path, dest, maxn, hdr)) return FALSE;
+  if (kUpdSrc[i].api && !rawExe && !unwrap_github_json(dest, maxn)) {
     DeleteFileW(dest);
     return FALSE;
   }
@@ -1055,7 +1068,18 @@ static BOOL upd_buf_sha256(const void *data, DWORD n, char out[65]) {
 /* скачанное — ровно тот выпуск, что объявлен и подписан */
 static BOOL file_is_pe(const wchar_t *path);
 static BOOL upd_sha_ok(const wchar_t *path);
-static BOOL upd_exe_ok(const wchar_t *path) { return file_is_pe(path) && upd_sha_ok(path); }
+static BOOL upd_exe_ok(const wchar_t *path) {
+  if (!file_is_pe(path)) {
+    upd_fail(L"Вместо CursorPad.exe получен другой ответ или неполный файл", 0);
+    upd_log(L"  %s", g_updErr);
+    return FALSE;
+  }
+  if (!upd_sha_ok(path)) {
+    upd_fail(L"Файл не прошёл проверку подписанного выпуска", 0);
+    return FALSE;
+  }
+  return TRUE;
+}
 
 static BOOL upd_sha_ok(const wchar_t *path) {
   if (!g_updSha[0]) { /* раньше такой файл принимался любым — теперь нет */
@@ -1522,7 +1546,12 @@ static DWORD WINAPI update_thread(LPVOID param) {
 done:
   /* после программы — пакет Tesseract (tess.c): у него свой номер и свои
      отпечатки, обновляется без перезапуска; нет интернета — из общей папки */
-  if (!g_updAuto) tess_pack_sync(answered > 0);
+  if (!g_updAuto) {
+    wchar_t exeError[240];
+    lstrcpynW(exeError, g_updErr, 240);
+    tess_pack_sync(answered > 0);
+    lstrcpynW(g_updErr, exeError, 240);
+  }
   InterlockedExchange(&g_updBusy, 0);
   if (g_hwnd) PostMessageW(g_hwnd, WM_UPDATE_DONE, (WPARAM)code, 0);
   return 0;

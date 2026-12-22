@@ -17,7 +17,7 @@ if ($header -notmatch ('#define APP_VERSION ' + [regex]::Escape($release[0]) + '
 $null = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $releaseDir = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $resourceObject = Join-Path $releaseDir 'cursorpad-build.res'
-$flags = @('-O2', '-Wall', '-Werror', '-Wno-unknown-pragmas', '-finput-charset=UTF-8')
+$flags = @('-Oz', '-Wall', '-Werror', '-Wno-unknown-pragmas', '-finput-charset=UTF-8')
 Push-Location $PSScriptRoot
 try {
   # A dev build only warns: an edited native/agent needs a rebuilt pack before a release, not before a code check.
@@ -29,6 +29,8 @@ try {
   if ($LASTEXITCODE -ne 0) { if ($Dev) { Write-Warning 'tables_data.h does not match native/tables: python native/make_tables.py' } else { throw 'Built-in tables verification failed' } }
   & $compiler @flags -o CursorPadOcr.exe ocr_module.c -lole32 -lruntimeobject -luser32 -municode -s -static '-Wl,--no-insert-timestamp'
   if ($LASTEXITCODE -ne 0) { throw 'OCR helper compilation failed' }
+  & $python pack_cursors.py
+  if ($LASTEXITCODE -ne 0) { throw 'Cursor pack failed' }
   & $python drawing3d/pack.py
   if ($LASTEXITCODE -ne 0) { throw 'Offline 3D bundle failed' }
   & $resourceCompiler cursorpad.rc -O coff -o $resourceObject
@@ -38,6 +40,8 @@ try {
     '-Wl,--subsystem,windows' '-Wl,--no-insert-timestamp' -municode -s -static
   if ($LASTEXITCODE -ne 0) { throw 'CursorPad compilation failed' }
   if ($Dev) {
+    & $python check_update_size.py (Join-Path $releaseDir 'CursorPad.exe')
+    if ($LASTEXITCODE -ne 0) { throw 'Legacy update size check failed' }
     Write-Output ('Dev build (not a release): ' + (Join-Path $releaseDir 'CursorPad.exe'))
     return
   }
