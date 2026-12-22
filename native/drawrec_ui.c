@@ -27,6 +27,7 @@
 #define ID_DR_OPEN 931
 #define ID_DR_TIMER 932
 #define ID_DR_SORT 933 /* «Разложить по папкам…» — drawrec_sort.c */
+#define ID_DR_PLATE 935
 #define ID_DR_ROUTE 934 /* «Маршрут обработки» — techno.c, итог в чат ИИ */
 #define WM_DR_ADD (WM_APP + 140)  /* lParam — DrItem*: новая страница (ещё не прочитана) */
 #define WM_DR_DONE (WM_APP + 141) /* lParam — DrItem*: страница прочитана */
@@ -448,6 +449,8 @@ static int dr_sel_items(int *out, int cap) {
   }
   return n;
 }
+
+#include "drawing3d/launch.c"
 
 static void dr_again(void) {
   g_drRouteId = 0;
@@ -1143,7 +1146,7 @@ static void dr_layout(void) {
   place_panel_close(g_drWnd);
   static const struct {
     int id, w;
-  } top[] = {{ID_DR_ADD, 150}, {ID_DR_SCREEN, 110}, {ID_DR_AGAIN, 160}, {ID_DR_STOP, 80}, {ID_DR_CLEAR, 100}};
+  } top[] = {{ID_DR_ADD, 150}, {ID_DR_SCREEN, 110}, {ID_DR_AGAIN, 160}, {ID_DR_STOP, 80}, {ID_DR_CLEAR, 100}, {ID_DR_PLATE, 126}};
   int x = pad;
   for (size_t i = 0; i < sizeof(top) / sizeof(top[0]); i++) {
     MoveWindow(GetDlgItem(g_drWnd, top[i].id), x, y, DRS(top[i].w), h, TRUE);
@@ -1247,6 +1250,12 @@ static LRESULT CALLBACK DrProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
     }
     break;
   }
+  case WM_DR_PLATE:
+    EnableWindow(GetDlgItem(hwnd, ID_DR_PLATE), TRUE);
+    if (lParam > 0) cp_plate_open(wParam, lParam);
+    else if (lParam < 0) dr_status(L"3D: нужен один прямоугольный вид с двумя равными отверстиями на оси, без осевых линий");
+    else dr_status(L"3D: не удалось прочитать лист");
+    return 0;
   case WM_DR_ADD: {
     DrItem *it = (DrItem *)lParam;
     if (it->first && g_drTodo > 0) g_drTodo--; /* файл был «одним листом» в счёте */
@@ -1333,6 +1342,7 @@ static LRESULT CALLBACK DrProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
       return 0;
     }
     if (id == ID_PANEL_CLOSE) ShowWindow(hwnd, SW_HIDE);
+    if (id == ID_DR_PLATE) cp_plate_start();
     if (id == ID_DR_ADD) dr_pick_files();
     if (id == ID_DR_SCREEN) dr_screen();
     if (id == ID_DR_AGAIN) dr_again();
@@ -1399,6 +1409,7 @@ static void drawrec_show(void) {
     mk_btn(g_drWnd, L"Добавить файлы…", ID_DR_ADD);
     mk_btn(g_drWnd, L"С экрана", ID_DR_SCREEN);
     mk_btn(g_drWnd, L"Распознать заново", ID_DR_AGAIN);
+    mk_btn(g_drWnd, L"3D (тест)", ID_DR_PLATE);
     mk_btn(g_drWnd, L"Стоп", ID_DR_STOP);
     mk_btn(g_drWnd, L"Очистить", ID_DR_CLEAR);
     mk_btn(g_drWnd, L"● Листы · 0", ID_DR_TAB);

@@ -152,6 +152,7 @@ END
 403 RCDATA "cursors/k8_person.ani"
 404 RCDATA "cursors/k8_wait.ani"
 405 RCDATA "cursors/k8_app.ani"
+406 RCDATA "drawing3d.bundle"
 330 RCDATA "whatsnew.txt"
 346 RCDATA "match_rules.txt"
 380 RCDATA "ai_avatar_atlas.png"

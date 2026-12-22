@@ -14,3 +14,4 @@ native/CursorPad.exe
 
 # проверочные сборки (build.sh --dev, build.ps1 -Dev)
 build/
+native/drawing3d.bundle

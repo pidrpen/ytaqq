@@ -74,6 +74,7 @@ fi
 "$PY" "$HERE/check_bridge.py"
 # помощник распознавания зашит в exe ресурсом, поэтому собирается первым
 $CC $CFLAGS -o CursorPadOcr.exe ocr_module.c -lole32 -lruntimeobject -luser32 -municode -s -Wl,--no-insert-timestamp $LDX
+"$PY" drawing3d/pack.py
 $RC cursorpad.rc -O coff -o "$TMP/cursorpad.res"
 $CC $CFLAGS -finput-charset=UTF-8 -o "$OUT/CursorPad.exe" cursorpad.c "$TMP/cursorpad.res" \
   -luser32 -lgdi32 -lshell32 -lole32 -loleaut32 -luuid -lcomctl32 -lwinhttp -ladvapi32 -lodbc32 -lcrypt32 -lcomdlg32 -lmsimg32 \
