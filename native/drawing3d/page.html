@@ -1,0 +1,112 @@
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CursorPad · 3D (тест)</title>
+<style>
+*{box-sizing:border-box}body{--grid:#49617c;--highlight:#8fcaff;font:15px 'Segoe UI',sans-serif;color:#f5f8ff;background:#121924;margin:0;color-scheme:dark}
+header,nav,footer,label{display:flex;align-items:center;gap:12px}header{padding:18px 24px;border-bottom:1px solid #354050;font-size:19px;font-weight:650}small{color:#8fcaff;font-size:14px}
+main{display:grid;grid-template-columns:1fr 320px;min-height:calc(100vh - 112px)}
+article{position:relative;min-height:440px;background:radial-gradient(#25344a,#0b111c)}
+canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+nav{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;gap:3px;width:95%}
+aside{padding:20px;background:#1a222f}h2{font-size:19px;margin:0 0 9px}p,label,footer{color:#bdcbde;line-height:1.45}
+label{justify-content:space-between;margin:9px 0}
+input,button,select{background:#263346;padding:9px;border:1px solid #42536c;font:inherit;border-radius:6px;color:white}input{width:105px}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button:hover:enabled,.on{background:#30527e}#build,#save{background:#245fe5}#build{width:100%;margin-top:8px}#msg{color:#ffcb83}#msg.ok{color:#7ee1bb}footer{padding:10px 24px;flex-wrap:wrap;font-size:13px}a{color:#8fcaff}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto}#angle{position:absolute;left:20px;top:20px}#info{font-size:14px}#intro{position:absolute;inset:30% 10%;text-align:center;pointer-events:none}
+@media(max-width:800px){main{display:block}article{min-height:400px}nav{bottom:8px}nav button{padding:6px;font-size:13px}}
+</style></head><body data-mode="studio">
+<header>CursorPad <small>3D · Тестовая сборка</small></header>
+<main><article><canvas id="canvas"></canvas><div id="intro">Укажите длину и толщину пластины для масштабирования вида</div>
+<button id="angle">Аксонометрия</button><nav><button id="minus">−</button><button id="zoom">100%</button><button id="plus">+</button><button id="fit">Вписать</button><button id="dims" class="on">Размеры</button><button id="grid" class="on">Сетка</button></nav></article>
+<aside><h2 id="heading">Пластина · мм</h2><p id="info">Введите длину и толщину по чертежу. Ширина, диаметр и шаг оценены по контурам, их можно исправить вручную.</p>
+<label>Длина<input id="L" type="number" step="any"></label>
+<label>Толщина<input id="T" type="number" step="any"></label>
+<label>Ширина<input id="W" type="number" step="any"></label>
+<label>Диаметр × 2<input id="D" type="number" step="any"></label>
+<label>Между осями<input id="P" type="number" step="any"></label>
+<button id="recalc">Пересчитать по длине</button><button id="build" disabled>Построить</button>
+<p id="msg" role="status">Загрузка Sculta…</p>
+<select id="format" aria-label="Формат"><option>STEP</option><option>STL</option><option>GLB</option><option>Sculta</option></select>
+<button id="save" disabled>Сохранить</button>
+<p>Приняты два сквозных отверстия симметрично по центру. Обязательно сверьте размеры перед изготовлением.</p></aside></main>
+<footer>Локальный расчёт · Sculta 0.4.7 <a href="https://github.com/wrong-nebula/sculta/tree/v0.4.7" target="_blank" rel="noreferrer">Исходный код движка</a>
+<details><summary>GPL v3+</summary><pre>@@LICENSE@@</pre></details></footer>
+<script type="module">
+@@ENGINE@@
+@@VIEW@@
+const byId=id=>document.getElementById(id)
+const [w,d,pitch]=document.querySelector('meta[name=cp3d]').content.split(',').map(Number)
+const demo=!pitch, ratios=demo?[110/180,20/180,120/180]:[w/10000,d/10000,pitch/10000]
+const viewer3d=viewer(byId('canvas')),message=byId('msg')
+const keys=['L','W','T','D','P']
+let session3d,modelScript,engine3d
+function dirty(){
+ byId('save').disabled=true
+ message.className=''
+ message.textContent='Проверьте размеры и нажмите «Построить».'
+}
+function scaled(){
+ const length=byId('L').valueAsNumber
+ for(const [i,key] of ['W','D','P'].entries()){
+  byId(key).value=length>0?String(Math.round(length*ratios[i]*10)/10):''
+ }
+ dirty()
+}
+keys.forEach(k=>byId(k).oninput=k==='L'?scaled:dirty)
+byId('recalc').onclick=scaled
+function buildPlate(){
+ dirty()
+ const params=Object.fromEntries(keys.map(k=>[k,byId(k).valueAsNumber]))
+ const {L,W,T,D,P}=params
+ if(Object.values(params).some(v=>!Number.isFinite(v)||v<.1||v>2000)){
+  message.textContent='Каждый размер должен быть от 0,1 до 2 000 мм.'
+  return
+ }
+ if(P<=D||D>=W||P+D>=L){
+  message.textContent='Отверстия пересекаются или выходят за край пластины.'
+  return
+ }
+ const next=engine3d.createSession()
+ try{
+  modelScript='units("mm")\nbracket = box('+[L,W,T]+')'+[-P/2,P/2].map(x=>'\n  | cut(cyl('+D/2+','+(T+4)+',segs=96,at=('+x+',0,0)))').join('')+'\n'
+  next.setUnit('mm')
+  const result=next.eval(modelScript,{strict:true}),g=result.parts?.bracket
+  if(!result.ok||!g?.watertight||g.genus!==2||g.components!==1||result.boolean_approximate)throw Error()
+  viewer3d.set(params,next.exportBytes('stl'))
+  session3d?.free()
+  session3d=next
+  byId('intro').hidden=true
+  byId('save').disabled=false
+  message.className='ok'
+  message.textContent='Сетка замкнута · '+(g.volume/1000).toFixed(2)+' см³ · '+(g.volume*7.85e-6).toFixed(3)+' кг при 7 850 кг/м³'
+ }catch{
+  next.free()
+  message.textContent='Не удалось построить замкнутую сетку. Проверьте параметры.'
+ }
+}
+byId('build').onclick=buildPlate
+byId('save').onclick=()=>{
+ const fmt=byId('format').value.toLowerCase()
+ try{
+  const blob=new Blob([fmt==='sculta'?modelScript:session3d.exportBytes(fmt)],{type:'application/octet-stream'})
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(blob)
+  a.download='CursorPad-plate.'+fmt
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }catch{message.textContent='Не удалось экспортировать файл. Выберите другой формат.'}
+}
+try{
+ const compressed=Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0))
+ const decoded=new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')))
+ engine3d=await loadSculta(await decoded.arrayBuffer())
+ byId('build').disabled=false
+ if(demo){
+  byId('heading').textContent='Пример · 180 × 110 × 4 мм'
+  byId('info').textContent='Тестовый кронштейн. Для своего чертежа выделите лист в CursorPad и снова нажмите «3D (тест)».'
+  byId('L').value=180
+  byId('T').value=4
+  scaled()
+  buildPlate()
+ }else dirty()
+}catch{message.textContent='Нужен современный браузер с WebAssembly и DecompressionStream. Откройте страницу в актуальном Edge или Chrome.'}
+</script></body></html>

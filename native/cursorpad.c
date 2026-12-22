@@ -226,7 +226,8 @@ static wchar_t g_hkName[HK_COUNT][40]; /* на чём работает сейч�
 #define ASK_W 312
 #define ASK_H 224 /* room for the drawn header */
 #define ID_THEME_BASE 140
-#define THEME_COUNT 9
+#define THEME_DESKTOP 9
+#define THEME_COUNT 10
 
 static COLORREF COL_PAPER = RGB(255, 255, 255);
 static COLORREF COL_PAPER_DARK = RGB(243, 244, 246);
@@ -318,6 +319,9 @@ static const PadTheme kThemes[THEME_COUNT] = {
     {RGB(36, 36, 37), RGB(45, 45, 47), RGB(234, 232, 227), RGB(163, 159, 151), RGB(214, 154, 66),
      L"Цех", L"Bahnschrift", L"Segoe UI", L"Bahnschrift SemiBold", L"Bahnschrift", 4, BTN_SOFT,
      HEAD_BAND, 3, TRUE, FALSE},
+    {RGB(255,255,255), RGB(246,247,251), RGB(27,32,50), RGB(93,100,124), RGB(99,84,229),
+     L"Ирис", L"Segoe UI Variable Text", L"Segoe UI", L"Segoe UI Variable Display",
+     L"Segoe UI Variable Small", 10, BTN_SOFT, HEAD_PLAIN, 2, FALSE, FALSE},
 };
 
 static COLORREF blend_rgb(COLORREF a, COLORREF b, int t) {
@@ -357,9 +361,23 @@ static HWND g_min;
 static HWND g_ocr;
 static HWND g_btnUp;
 static HWND g_btnHk; /* «Горячие клавиши…» — окно hotkeys.c */
+#include "desktop_layout.h"
+#define ID_VIEW_BASE 7500
+#define ID_DESK_BASE 7600
+static int g_desktopChoice = DESK_PANEL, g_desktopMode = DESK_CLASSIC;
+static const wchar_t *const kViews[] = {L"Классика", L"Панель", L"У курсора"};
+static HWND g_viewBtns[DESK_COUNT], g_deskBtns[DB_COUNT];
+static void desk_switch(int mode, BOOL save);
+static void desk_layout(void);
+static void desk_settings(void);
+static HWND pad_zorder(void) { return g_desktopMode == DESK_PANEL ? HWND_NOTOPMOST : HWND_TOPMOST; }
+
 static HWND g_btnTheme[THEME_COUNT];
 #define THEME_CHERTEZH 3 /* «Чертёж» — вид по умолчанию с 2026.10.30 */
 static int g_theme = THEME_CHERTEZH;
+/* The old theme field always belongs to Classic, including after a downgrade. */
+static int g_classicTheme = THEME_CHERTEZH, g_workspaceTheme = THEME_DESKTOP;
+static void desk_colors(void);
 /* главное окно и меню «Ещё» как чертёжный лист: ячейки, номера строк, штамп внизу */
 static BOOL chertezh_on(void) { return g_theme == THEME_CHERTEZH; }
 static HWND g_tbBg;
@@ -662,7 +680,7 @@ static void set_clickthrough(BOOL enable) {
   if (enable) ex |= WS_EX_TRANSPARENT;
   else ex &= ~WS_EX_TRANSPARENT;
   SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex);
-  SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+  SetWindowPos(g_hwnd, pad_zorder(), 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
@@ -1230,6 +1248,7 @@ static void apply_theme(void) {
   COL_SAGE = kThemes[g_theme].sage;
   COL_LINE = blend_rgb(COL_INK, COL_PAPER, 224);
   ui_sync_tokens();
+  desk_colors();
   pad_shadow_sync(g_hwnd);
   ui_brush_retire(g_paper, g_paperDark); /* классы окон модулей ещё помнят эти кисти */
   if (g_paper) DeleteObject(g_paper);
@@ -1296,6 +1315,7 @@ static void set_theme(int t) {
 }
 
 static void apply_alpha_now(void) {
+  if (g_desktopMode == DESK_PANEL) { set_alpha(255); return; }
   int a = g_follow ? g_alphaFollow : g_alphaPinned;
   if (a < 40) a = 40;
   if (a > 255) a = 255;
@@ -1332,12 +1352,15 @@ static void load_cursor_pref(void) {
   /* «Современный» набор: стиль, размер, обводка, тень, цвет темы, анимация, эффект; нет в файле — светлый, всё включено */
   int kSt = -1, kSz = -1, kOut = -1, kSh = -1, kAcc = -1, kAn = -1, kFx = -1;
   int setW = 0, setH = 0; /* размер окна Настроек; нет в файле — по умолчанию */
+  int view = DESK_PANEL, workspaceTheme = THEME_DESKTOP; /* Старые файлы заканчиваются маркером look. */
   int look = 0; /* 1 — вид «Чертёж» уже предложен; нет в файле (до 2026.10.30) — включить его один раз */
   sscanf(buf, "%15s %d %d %15s %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d"
-              " %d %d %d %d %d %d %d %d %d %d", skin,
+              " %d %d %d %d %d %d %d %d %d %d %d %d", skin,
          &bg, &fg, eng, &autoOn, &theme, &aw, &ah, &cw, &ch, &pt, &keep, &ax, &ay, &cx, &cy, &cpt,
          &ox, &oy, &ow, &oh, &opt, &sparkle, &padMode, &flame, &catFx, &fxPick, &tab, &order, &idle, &idleSz, &idleWatch,
-         &ringStyle, &ringBlur, &ringDots, &ringAnim, &kSt, &kSz, &kOut, &kSh, &kAcc, &kAn, &kFx, &setW, &setH, &look);
+         &ringStyle, &ringBlur, &ringDots, &ringAnim, &kSt, &kSz, &kOut, &kSh, &kAcc, &kAn, &kFx, &setW, &setH, &look, &view, &workspaceTheme);
+  g_workspaceTheme = workspaceTheme >= 0 && workspaceTheme < THEME_COUNT ? workspaceTheme : THEME_DESKTOP;
+  g_desktopChoice = desk_valid_view(view);
   if (setW >= 360 && setW <= 8000) g_setUserW = setW;
   if (setH >= 240 && setH <= 8000) g_setUserH = setH;
   if (kSt >= 0 && kSt < KIT_STYLES) g_kitStyle = kSt;
@@ -1421,9 +1444,12 @@ static void load_cursor_pref(void) {
   /* пользователь выбрал вариант «Чертёж» — при первом запуске новой версии он и встаёт;
      дальше тема — какую выберут в Настройках («Кастомизация» → «Тема») */
   if (look != 1) g_theme = THEME_CHERTEZH;
+  g_classicTheme = g_theme;
 }
 
 static void save_cursor_pref(void) {
+  if (g_desktopMode == DESK_CLASSIC) g_classicTheme = g_theme;
+  else g_workspaceTheme = g_theme;
   static const char *const kSt[ST_COUNT] = {"t1", "t2", "t3", "t6", "t7", "t8", "t9"};
   const char *v = g_skin >= ST_SKIN0 && g_skin < ST_SKIN0 + ST_COUNT ? kSt[g_skin - ST_SKIN0]
                   : g_skin == SKIN_K8 ? "k8"
@@ -1437,13 +1463,14 @@ static void save_cursor_pref(void) {
   int order = 0;
   for (int i = 0; i < SEC_COUNT; i++) order = order * 10 + g_tabOrder[i];
   snprintf(buf, sizeof(buf), "%s %d %d %s %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d"
-                             " %d %d %d %d %d %d %d %d %d 1\n",
-           v, g_alphaFollow, g_alphaPinned, e, g_autostart ? 1 : 0, g_theme, g_ansW, g_ansH,
+                             " %d %d %d %d %d %d %d %d %d 1 %d %d\n",
+           v, g_alphaFollow, g_alphaPinned, e, g_autostart ? 1 : 0, g_classicTheme, g_ansW, g_ansH,
            g_cardW, g_cardH, g_ansPt, g_ansKeepPos ? 1 : 0, g_ansX, g_ansY, g_cardX, g_cardY,
            g_cardPt, g_ocrX, g_ocrY, g_ocrW, g_ocrH, g_ocrPt, g_sparkle ? 1 : 0, g_padMode,
            g_flame ? 1 : 0, g_catFx, g_fxPick, g_tab, order, g_idleSec, g_idleSize, g_idleWatch,
            g_ringStyle, g_ringBlur ? 1 : 0, g_ringDots ? 1 : 0, g_ringAnim ? 1 : 0, g_kitStyle, g_kitSize,
-           g_kitOutline ? 1 : 0, g_kitShadow ? 1 : 0, g_kitThemeAcc ? 1 : 0, g_kitAnim ? 1 : 0, g_kitFx ? 1 : 0, g_setUserW, g_setUserH);
+           g_kitOutline ? 1 : 0, g_kitShadow ? 1 : 0, g_kitThemeAcc ? 1 : 0, g_kitAnim ? 1 : 0, g_kitFx ? 1 : 0, g_setUserW, g_setUserH,
+           g_desktopChoice, g_workspaceTheme);
   HANDLE h = CreateFileW(g_prefPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
                          FILE_ATTRIBUTE_NORMAL, NULL);
   if (h == INVALID_HANDLE_VALUE) return;
@@ -1762,6 +1789,7 @@ static void save_notes(void) {
 
 static void layout_children(void) {
   if (!g_edit) return;
+  if (g_desktopMode != DESK_CLASSIC) { desk_layout(); return; }
   int dpi = 96;
   HMODULE user32 = GetModuleHandleW(L"user32.dll");
   if (user32) {
@@ -1852,6 +1880,8 @@ static void round_corners(HWND hwnd) {
 static void apply_follow_state(void) {
   set_clickthrough(g_follow);
   apply_alpha_now();
+  for (int i = 0; i < DB_COUNT; ++i)
+    if (g_deskBtns[i]) EnableWindow(g_deskBtns[i], !g_follow);
   EnableWindow(g_edit, !g_follow);
   if (g_clipEdit) EnableWindow(g_clipEdit, !g_follow);
   if (g_clipClr) EnableWindow(g_clipClr, !g_follow);
@@ -1902,7 +1932,7 @@ static void apply_follow_state(void) {
   }
   update_pin_label();
   if (!g_follow && !g_hidden) {
-    SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+    SetWindowPos(g_hwnd, pad_zorder(), 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetFocus(g_edit);
   }
@@ -1910,6 +1940,7 @@ static void apply_follow_state(void) {
 }
 
 static void toggle_follow(void) {
+  if (g_desktopMode == DESK_PANEL) desk_switch(DESK_COMPACT, TRUE);
   g_follow = !g_follow;
   apply_follow_state();
 }
@@ -2040,7 +2071,7 @@ static void clip_hist_menu(void) {
     AppendMenuW(m, MF_STRING | (k == 0 ? MF_DEFAULT : 0), 1 + k, t);
   }
   RECT r;
-  GetWindowRect(g_clipHistBtn ? g_clipHistBtn : g_clipEdit, &r);
+  GetWindowRect(g_desktopMode == DESK_PANEL ? g_deskBtns[DB_HISTORY] : (g_clipHistBtn ? g_clipHistBtn : g_clipEdit), &r);
   int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_TOPALIGN, r.right, r.bottom, 0, g_hwnd, NULL);
   DestroyMenu(m);
   if (cmd < 1 || cmd > g_clipHistN) return;
@@ -2474,7 +2505,7 @@ static void hide_to_tray(void) {
 static void restore_from_tray(void) {
   g_hidden = FALSE;
   ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
-  SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+  SetWindowPos(g_hwnd, pad_zorder(), 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
@@ -3365,6 +3396,7 @@ static void tray_menu(HWND hwnd) {
   AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
   AppendMenuW(menu, MF_STRING, 13, mCur);
   AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(menu, MF_STRING, 29, L"Вид приложения…");
   AppendMenuW(menu, MF_STRING, 2, L"Открыть файл заметок");
   AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
   AppendMenuW(menu, MF_STRING, 3, L"Выход");
@@ -3372,6 +3404,7 @@ static void tray_menu(HWND hwnd) {
   int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd, NULL);
   DestroyMenu(menu);
   if (cmd == 1) toggle_follow();
+  else if (cmd == 29) desk_settings();
   else if (cmd == 2) {
     save_notes();
     ShellExecuteW(NULL, L"open", g_notesPath, NULL, NULL, SW_SHOWNORMAL);
@@ -4077,7 +4110,12 @@ static void layout_settings(void) {
     case 2: { /* тема, прозрачность, бой при бездействии */
       sd_group(L"Оформление");
       sd_card_begin();
-      int y = sd_stack(L"Тема", L"Меняет шрифт, форму кнопок, шапки и углы окон");
+      int y = sd_stack(L"Вид приложения", L"Классика возвращает прежнее окно и его тему");
+      y += set_grid(g_viewBtns, DESK_COUNT, 3, x0, y, iw, btnH, gap) - gap;
+      sd_stack_end(y);
+      sd_card_end();
+      sd_card_begin();
+      y = sd_stack(L"Тема", L"Меняет шрифт, форму кнопок, шапки и углы окон");
       y += set_grid(g_btnTheme, THEME_COUNT, 3, x0, y, iw, btnH, gap) - gap;
       sd_stack_end(y);
       sd_card_end();
@@ -4511,6 +4549,11 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
         if (g_filesRootEdit) SetWindowTextW(g_filesRootEdit, picked);
         files_apply_root(TRUE);
       }
+      return 0;
+    }
+    if (LOWORD(wParam) >= ID_VIEW_BASE && LOWORD(wParam) < ID_VIEW_BASE + DESK_COUNT) {
+      desk_switch(LOWORD(wParam) - ID_VIEW_BASE, TRUE);
+      SetForegroundWindow(hwnd);
       return 0;
     }
     if (LOWORD(wParam) >= ID_SEC_BASE && LOWORD(wParam) < ID_SEC_BASE + SEC_COUNT) {
@@ -5110,6 +5153,10 @@ static void create_settings(HWND owner) {
                                 g_setHwnd, (HMENU)(INT_PTR)ID_ANSPIN, NULL, NULL);
   g_ocr = mk_btn(g_setHwnd, L"Выделить и прочитать (F6)", ID_OCR);
   g_btnHk = mk_btn(g_setHwnd, L"Горячие клавиши…", ID_HOTKEYS);
+  for (int i = 0; i < DESK_COUNT; i++) {
+    g_viewBtns[i] = mk_btn(g_setHwnd, kViews[i], ID_VIEW_BASE + i);
+    set_mark(g_viewBtns[i], i == g_desktopChoice, kViews[i]);
+  }
   g_btnUp = mk_btn(g_setHwnd, L"Проверить обновления", ID_UPDATE);
   for (int i = 0; i < THEME_COUNT; i++)
     g_btnTheme[i] = mk_btn(g_setHwnd, kThemes[i].name, ID_THEME_BASE + i);
@@ -5245,6 +5292,7 @@ static void create_settings(HWND owner) {
 #include "pk_stamp.c" /* чертежи мышью в окно «ЭСИ и ТП»: штамп → строка, сборка → состав (после ai_file_ask.c: PDF) */
 #include "ai_esi.c"   /* действия из чата: «загрузи ЭСИ по чертежам», «выгрузи МВ», «приоритет участков» */
 #include "tools.c" /* после нардов: автообновление смотрит, не открыты ли они */
+#include "desktop.c"
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
   switch (msg) {
@@ -5365,6 +5413,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     ac_avatar_startup();
     return 0;
   }
+  case WM_GETMINMAXINFO:
+    if (g_desktopMode == DESK_PANEL) {
+      MINMAXINFO *mi = (MINMAXINFO *)lParam;
+      mi->ptMinTrackSize = (POINT){desk_px(858),desk_px(578)};
+      return 0;
+    }
+    break;
   case WM_SIZE:
     layout_children();
     return 0;
@@ -5376,11 +5431,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     break;
   case WM_DRAWITEM:
     if (((const DRAWITEMSTRUCT *)lParam)->CtlType == ODT_MENU) tools_menu_draw((const DRAWITEMSTRUCT *)lParam);
-    else draw_pad_button((const DRAWITEMSTRUCT *)lParam);
+    else if (!desk_draw_button((const DRAWITEMSTRUCT *)lParam)) draw_pad_button((const DRAWITEMSTRUCT *)lParam);
     return TRUE;
   case WM_ERASEBKGND:
     return 1;
   case WM_PAINT: {
+    if (g_desktopMode != DESK_CLASSIC) return desk_paint(hwnd);
     PAINTSTRUCT ps;
     HDC pdc = BeginPaint(hwnd, &ps);
     RECT rc;
@@ -5572,6 +5628,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     return (LRESULT)g_paperDark;
   }
   case WM_COMMAND:
+    if (LOWORD(wParam) >= ID_DESK_BASE && LOWORD(wParam) < ID_DESK_BASE + DB_COUNT) {
+      if (!g_follow && HIWORD(wParam) == BN_CLICKED) desk_run(LOWORD(wParam) - ID_DESK_BASE);
+      return 0;
+    }
     if (LOWORD(wParam) == ID_PIN) toggle_follow();
     if (LOWORD(wParam) == ID_CLIPCLR) clear_copied();
     if (LOWORD(wParam) == ID_CLIPHIST) clip_hist_menu();
@@ -5687,7 +5747,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         }
       }
     }
-    if (wParam == TIMER_SAVE && g_dirty) save_notes();
+    if (wParam == TIMER_SAVE && g_dirty) {
+      save_notes();
+      if (g_desktopMode != DESK_CLASSIC) InvalidateRect(hwnd, NULL, FALSE);
+    }
     if (wParam == TIMER_STATUS) {
       KillTimer(hwnd, TIMER_STATUS);
       g_statusOn = FALSE;
@@ -5796,7 +5859,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
   }
   case WM_SHOW_PAD:
     if (g_hidden) restore_from_tray();
-    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    SetWindowPos(hwnd, pad_zorder(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     return 0;
   case WM_SETTINGCHANGE:
   case WM_DISPLAYCHANGE:
@@ -5822,7 +5885,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     }
     int th = MulDiv(TITLE_H, dpi, 96) + MulDiv(MODE_H, dpi, 96);
     if (!g_follow && pt.y < th) {
-      HWND child = ChildWindowFromPoint(hwnd, pt);
+      HWND child = ChildWindowFromPointEx(hwnd, pt, CWP_SKIPINVISIBLE);
       if (child == hwnd || child == NULL) return HTCAPTION;
     }
     return HTCLIENT;
@@ -5861,6 +5924,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU) tray_menu(hwnd);
     if (lParam == WM_LBUTTONUP || lParam == WM_LBUTTONDBLCLK) {
       if (g_hidden) restore_from_tray();
+      else if (g_desktopMode == DESK_PANEL) SetForegroundWindow(hwnd);
       else toggle_follow();
     }
     return 0;
@@ -6120,7 +6184,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
   if (!hwnd) return 1;
 
   apply_dpi(hwnd);
-  SetWindowPos(hwnd, HWND_TOPMOST, (int)g_x, (int)g_y, g_ww, g_hh, SWP_NOACTIVATE);
+#if !defined(SET_TEST) && !defined(VISUAL_TEST) && !defined(QWEN_TEST) && !defined(UPD_TEST) && !defined(CVX_LAB) && !defined(AGENT_LAB)
+  if (g_desktopChoice != DESK_CLASSIC) desk_switch(g_desktopChoice, FALSE);
+  else
+#endif
+    SetWindowPos(hwnd, HWND_TOPMOST, (int)g_x, (int)g_y, g_ww, g_hh, SWP_NOACTIVATE);
   ShowWindow(hwnd, SW_SHOWNOACTIVATE);
   UpdateWindow(hwnd);
 #ifdef UPD_TEST /* только проверочная сборка: --upd-apply файл версия — поставить как обновление */
@@ -6236,6 +6304,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
 
   MSG msg;
   while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+    if (g_desktopMode != DESK_CLASSIC && !g_follow && msg.message == WM_KEYDOWN &&
+        msg.wParam == 'K' && GetKeyState(VK_CONTROL) < 0 && GetAncestor(msg.hwnd, GA_ROOT) == g_hwnd) {
+      SetFocus(g_searchEdit);
+      SendMessageW(g_searchEdit, EM_SETSEL, 0, -1);
+      continue;
+    }
     /* Esc закрывает Настройки, «Карточку» и «Распознанный текст», где бы ни стоял фокус */
     if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
       HWND root = GetAncestor(msg.hwnd, GA_ROOT);

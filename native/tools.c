@@ -188,6 +188,8 @@ static void tools_menu_draw(const DRAWITEMSTRUCT *di) {
 }
 
 /* список под кнопкой «Ещё» */
+static void tools_run(int cmd);
+
 static void tools_menu(HWND owner, HWND btn) {
   HMENU m = CreatePopupMenu();
   if (!m) return;
@@ -208,6 +210,10 @@ static void tools_menu(HWND owner, HWND btn) {
   /* под кнопкой, правым краем к ней; не помещается вниз — раскроется вверх */
   int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_TOPALIGN, r.right, r.bottom + 2, 0, owner, NULL);
   DestroyMenu(m);
+  tools_run(cmd);
+}
+
+static void tools_run(int cmd) {
   if (cmd >= 1 && cmd <= TOOLS_N) kTools[cmd - 1].show();
   else if (cmd == MORE_OCR) run_ocr_test();
   else if (cmd == MORE_ROUTE) route_show();

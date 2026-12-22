@@ -692,6 +692,46 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
   if (g_follow) toggle_follow(); /* закреплено: кнопки живые, как при работе в окне */
   dst_pump(100);
 
+  if (argc >= 3 && !wcscmp(argv[2], L"desktop")) {
+    /* Real commands and real edit controls. The harness redirects AppData to its own directory. */
+    if (g_desktopChoice != DESK_PANEL) return 20;
+    set_theme(1);
+    set_pad_mode(0);
+    HWND original = g_edit;
+    SetWindowTextW(g_edit, L"CursorPad");
+    SendMessageW(g_edit, EM_SETSEL, 9, 9);
+    SendMessageW(g_edit, EM_REPLACESEL, TRUE, (LPARAM)L" 3D");
+    SendMessageW(g_edit, EM_SETSEL, 1, 5);
+    int modes[] = {DESK_PANEL, DESK_COMPACT, DESK_CLASSIC};
+    const wchar_t *names[] = {L"panel.png", L"compact.png", L"classic.png"};
+    for (int i = 0; i < 3; i++) {
+      desk_settings();
+      dst_pump(150);
+      if (!IsWindowVisible(g_viewBtns[modes[i]])) return 21;
+      SendMessageW(g_viewBtns[modes[i]], BM_CLICK, 0, 0);
+      if (!i) dst_shot(g_setHwnd, L"view-settings.png");
+      ShowWindow(g_setHwnd, SW_HIDE);
+      dst_pump(100);
+      if (g_desktopMode != modes[i] || g_follow || g_edit != original || !IsWindowVisible(g_edit)) return 22;
+      if (g_theme != (i == 2 ? 1 : THEME_DESKTOP)) return 23;
+      if (IsWindowVisible(g_btnSet) != (i == 2) || IsWindowVisible(g_deskBtns[DB_SETTINGS]) != (i != 2)) return 24;
+      DWORD start = 0, end = 0;
+      SendMessageW(g_edit, EM_GETSEL, (WPARAM)&start, (LPARAM)&end);
+      if (start != 1 || end != 5 || !SendMessageW(g_edit, EM_CANUNDO, 0, 0)) return 25;
+      dst_shot(hwnd, names[i]);
+    }
+    SendMessageW(g_edit, EM_UNDO, 0, 0);
+    wchar_t result[64];
+    GetWindowTextW(g_edit, result, 64);
+    if (wcscmp(result, L"CursorPad")) return 26;
+    g_desktopChoice = DESK_PANEL;
+    g_theme = 0;
+    load_cursor_pref();
+    if (g_desktopChoice != DESK_CLASSIC || g_theme != 1 || g_workspaceTheme != THEME_DESKTOP) return 27;
+    LocalFree(argv);
+    return 0;
+  }
+
   if (argc >= 3 && !wcscmp(argv[2], L"icon")) { /* значок из exe (по умолчанию build/dev/CursorPad.exe) */
     dst_icon_sheet(argc >= 4 ? argv[3] : L"build\\dev\\CursorPad.exe");
     char rep[8000];
@@ -723,7 +763,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
     return 0;
   }
   static const wchar_t *const kThemeFile[THEME_COUNT] = {L"obychnaya", L"bumaga", L"myagkaya", L"chertezh", L"rytsarskaya",
-                                                         L"steklo", L"grafit", L"sinka", L"tseh"};
+                                                         L"steklo", L"grafit", L"sinka", L"tseh", L"iris"};
   for (int t = 0; t < THEME_COUNT; t++) {
     if (t && !all) break;
     set_theme(t);
