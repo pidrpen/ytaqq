@@ -287,7 +287,8 @@ static BOOL internet_ask(const wchar_t *query, wchar_t *out, int cap) {
   free(html);
   if (nh <= 0) return FALSE;
 
-  char recipe[2000] = {0};
+  /* Name, ingredients, steps and both separators, including terminator. */
+  char buf[240 + 1400 + 1600 + 4] = {0};
   int order[6];
   for (int i = 0; i < nh; i++) order[i] = i;
   for (int i = 0; i < nh; i++) {
@@ -300,21 +301,18 @@ static BOOL internet_ask(const wchar_t *query, wchar_t *out, int cap) {
     }
   }
   int fetched = 0;
-  for (int k = 0; k < nh && fetched < 2 && !recipe[0]; k++) {
+  for (int k = 0; k < nh && fetched < 2 && !buf[0]; k++) {
     int i = order[k];
     if (looks_like_recipe_url(hits[i].url) <= 0) continue;
     char *page = NULL;
     DWORD pn = 0;
     if (!http_get_url(hits[i].url, &page, &pn) || !page) continue;
     fetched++;
-    extract_recipe(page, recipe, 2000);
+    extract_recipe(page, buf, (int)sizeof(buf));
     free(page);
   }
 
-  char buf[2200];
-  if (recipe[0]) {
-    lstrcpynA(buf, recipe, 2200);
-  } else {
+  if (!buf[0]) {
     int o = 0;
     for (int i = 0; i < nh && i < 3; i++) {
       char line[800];
