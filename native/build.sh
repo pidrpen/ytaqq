@@ -41,7 +41,7 @@ DEV=0
 OUT="$PUB"
 [ "$DEV" = 1 ] && OUT="$ROOT/build/dev" && mkdir -p "$OUT"
 # предупреждение компилятора — это ошибка: сейчас их ноль, пусть так и будет
-CFLAGS="-O2 -Wall -Werror -Wno-unknown-pragmas"
+CFLAGS="-Oz -Wall -Werror -Wno-unknown-pragmas"
 # -s при сборке: без отладочных символов exe меньше примерно на 0,7 МБ — быстрее качается обновление
 
 for tool in "$CC" "$RC" "$PY"; do
@@ -74,6 +74,7 @@ fi
 "$PY" "$HERE/check_bridge.py"
 # помощник распознавания зашит в exe ресурсом, поэтому собирается первым
 $CC $CFLAGS -o CursorPadOcr.exe ocr_module.c -lole32 -lruntimeobject -luser32 -municode -s -Wl,--no-insert-timestamp $LDX
+"$PY" pack_cursors.py
 "$PY" drawing3d/pack.py
 $RC cursorpad.rc -O coff -o "$TMP/cursorpad.res"
 $CC $CFLAGS -finput-charset=UTF-8 -o "$OUT/CursorPad.exe" cursorpad.c "$TMP/cursorpad.res" \
@@ -81,6 +82,7 @@ $CC $CFLAGS -finput-charset=UTF-8 -o "$OUT/CursorPad.exe" cursorpad.c "$TMP/curs
   -Wl,--subsystem,windows -municode -s -Wl,--no-insert-timestamp $LDX
 
 if [ "$DEV" = 1 ]; then
+  "$PY" check_update_size.py "$OUT/CursorPad.exe"
   echo "Проверочная сборка (не выпуск): $OUT/CursorPad.exe"
   exit 0
 fi

@@ -11,9 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import update_sign  # noqa: E402 — подпись выпуска (RELEASE_SIGNING.md)
 
 pub, native = map(Path, sys.argv[1:3])
-# Installed versions enforce this on CursorPad.bin, including mirror retries.
-if (pub / 'CursorPad.exe').stat().st_size > 16 * 1024 * 1024:
-    raise SystemExit('CursorPad.exe exceeds the 16 MiB limit of installed updaters')
+from check_update_size import check_exe
+
+check_exe(pub / 'CursorPad.exe')
 version = (native / 'version.txt').read_text(encoding='utf-8').splitlines()[:2]
 header = (native / 'version.h').read_text(encoding='utf-8')
 assert re.search(r'#define APP_VERSION (\d+)', header)[1] == version[0]

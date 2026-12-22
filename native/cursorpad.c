@@ -719,18 +719,24 @@ static void exe_dir(wchar_t *out, int n) {
   if (slash) *slash = 0;
 }
 
-static HCURSOR load_cur_file(const wchar_t *rel) {
+static HCURSOR load_cur_sized(const wchar_t *rel, int sz) {
   wchar_t path[MAX_PATH];
   if (g_dataDir[0]) {
     _snwprintf(path, MAX_PATH, L"%s\\%s", g_dataDir, rel);
-    HCURSOR c = (HCURSOR)LoadImageW(NULL, path, IMAGE_CURSOR, 0, 0, LR_LOADFROMFILE);
+    HCURSOR c = (HCURSOR)LoadImageW(NULL, path, IMAGE_CURSOR, sz, sz, LR_LOADFROMFILE);
     if (c) return c;
   }
   wchar_t dir[MAX_PATH];
   exe_dir(dir, MAX_PATH);
   _snwprintf(path, MAX_PATH, L"%s\\%s", dir, rel);
-  return (HCURSOR)LoadImageW(NULL, path, IMAGE_CURSOR, 0, 0, LR_LOADFROMFILE);
+  return (HCURSOR)LoadImageW(NULL, path, IMAGE_CURSOR, sz, sz, LR_LOADFROMFILE);
 }
+
+static HCURSOR load_cur_file(const wchar_t *rel) {
+  return load_cur_sized(rel, 0);
+}
+
+static void extract_cursor_pack(void);
 
 static BOOL extract_rcdata(int id, const wchar_t *path) {
   HRSRC rs = FindResourceW(g_inst, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -749,8 +755,7 @@ static BOOL extract_rcdata(int id, const wchar_t *path) {
   return w == sz;
 }
 
-/* «Риас» (make_rias.py): анимирован весь набор, каждый вид — свой .ani,
-   в exe — RCDATA 360… в этом порядке. Пиксель-арт, размеры 32 / 48 / 64. */
+/* Same slot names as pack_cursors.py. */
 static const struct {
   const wchar_t *name;
   int ocr;
@@ -765,49 +770,17 @@ static const struct {
 static void extract_payloads(void) {
   if (!g_dataDir[0]) return;
   wchar_t path[MAX_PATH];
-  _snwprintf(path, MAX_PATH, L"%s\\k2_wait.ani", g_dataDir);
-  extract_rcdata(300, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k3_wait.ani", g_dataDir);
-  extract_rcdata(301, path);
+  extract_cursor_pack();
   _snwprintf(path, MAX_PATH, L"%s\\ocr.ps1", g_dataDir);
   extract_rcdata(302, path);
   _snwprintf(path, MAX_PATH, L"%s\\CursorPadOcr.exe", g_dataDir);
   extract_rcdata(305, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k2_app.ani", g_dataDir);
-  extract_rcdata(303, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k3_app.ani", g_dataDir);
-  extract_rcdata(304, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k4_wait.ani", g_dataDir);
-  extract_rcdata(306, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k4_app.ani", g_dataDir);
-  extract_rcdata(307, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k5_wait.ani", g_dataDir);
-  extract_rcdata(308, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k5_app.ani", g_dataDir);
-  extract_rcdata(309, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k6_wait.ani", g_dataDir);
-  extract_rcdata(310, path);
-  _snwprintf(path, MAX_PATH, L"%s\\k6_app.ani", g_dataDir);
-  extract_rcdata(311, path);
-  for (int i = 0; i < RIAS_SLOTS; i++) {
-    _snwprintf(path, MAX_PATH, L"%s\\k7_%s.ani", g_dataDir, kRias[i].name);
-    extract_rcdata(360 + i, path);
-    _snwprintf(path, MAX_PATH, L"%s\\k8_%s.ani", g_dataDir, kRias[i].name); /* «Тяночка» — те же виды, RCDATA 390… */
-    extract_rcdata(390 + i, path);
-  }
 }
 
 static void set_slot(HCURSOR src, int ocr) {
   if (!src) return;
   HCURSOR c = CopyCursor(src);
   if (c) SetSystemCursor(c, ocr);
-}
-
-static HCURSOR load_res_or_file(HINSTANCE inst, int id, const wchar_t *rel) {
-  HCURSOR c = NULL;
-  if (inst && id) c = LoadCursorW(inst, MAKEINTRESOURCEW(id));
-  if (!c) c = load_cur_file(rel);
-  return c;
 }
 
 /* Каждый вид «Риас» (tag k7) и «Тяночки» (k8) — прямо из .ani, нужного размера
@@ -1594,94 +1567,85 @@ static int settings_skin_of_id(int id) {
 /* «Фея» чуть крупнее прочих: 1,25 размера системного курсора (40 точек при
    100 %, 50 при 125 %, 60 при 150 %). Её .cur несут ровно эти размеры.
    До 2026.09.23.13 было полтора размера — вышло крупно. */
-static HCURSOR load_big_cursor(HINSTANCE inst, int id, const wchar_t *rel) {
+static HCURSOR load_big_cursor(const wchar_t *rel) {
   int sz = GetSystemMetrics(SM_CXCURSOR) * 5 / 4;
-  if (sz < 32) sz = 40;
-  HCURSOR c = NULL;
-  if (inst && id) c = (HCURSOR)LoadImageW(inst, MAKEINTRESOURCEW(id), IMAGE_CURSOR, sz, sz, 0);
-  if (!c) {
-    wchar_t path[MAX_PATH], dir[MAX_PATH];
-    exe_dir(dir, MAX_PATH);
-    _snwprintf(path, MAX_PATH, L"%s\\%s", dir, rel);
-    c = (HCURSOR)LoadImageW(NULL, path, IMAGE_CURSOR, sz, sz, LR_LOADFROMFILE);
-  }
-  if (!c) c = load_res_or_file(inst, id, rel);
-  return c;
+  HCURSOR c = load_cur_sized(rel, sz < 32 ? 40 : sz);
+  return c ? c : load_cur_file(rel);
 }
 
-static void load_cursor_frames(HINSTANCE inst) {
-  g_staticCur[0] = load_res_or_file(inst, 200, L"cursors\\k2_static.cur");
-  g_staticCur[1] = load_res_or_file(inst, 210, L"cursors\\k3_static.cur");
-  g_ibeamCur[0] = load_res_or_file(inst, 220, L"cursors\\k2_ibeam.cur");
-  g_ibeamCur[1] = load_res_or_file(inst, 221, L"cursors\\k3_ibeam.cur");
-  g_handCur[0] = load_res_or_file(inst, 230, L"cursors\\k2_hand.cur");
-  g_handCur[1] = load_res_or_file(inst, 231, L"cursors\\k3_hand.cur");
-  g_helpCur[0] = load_res_or_file(inst, 232, L"cursors\\k2_help.cur");
-  g_helpCur[1] = load_res_or_file(inst, 233, L"cursors\\k3_help.cur");
-  g_noCur[0] = load_res_or_file(inst, 234, L"cursors\\k2_no.cur");
-  g_noCur[1] = load_res_or_file(inst, 235, L"cursors\\k3_no.cur");
-  g_crossCur[0] = load_res_or_file(inst, 236, L"cursors\\k2_cross.cur");
-  g_crossCur[1] = load_res_or_file(inst, 237, L"cursors\\k3_cross.cur");
-  g_sizeweCur[0] = load_res_or_file(inst, 240, L"cursors\\k2_sizewe.cur");
-  g_sizeweCur[1] = load_res_or_file(inst, 241, L"cursors\\k3_sizewe.cur");
-  g_sizensCur[0] = load_res_or_file(inst, 242, L"cursors\\k2_sizens.cur");
-  g_sizensCur[1] = load_res_or_file(inst, 243, L"cursors\\k3_sizens.cur");
-  g_nwseCur[0] = load_res_or_file(inst, 244, L"cursors\\k2_sizenwse.cur");
-  g_nwseCur[1] = load_res_or_file(inst, 245, L"cursors\\k3_sizenwse.cur");
-  g_neswCur[0] = load_res_or_file(inst, 246, L"cursors\\k2_sizenesw.cur");
-  g_neswCur[1] = load_res_or_file(inst, 247, L"cursors\\k3_sizenesw.cur");
-  g_allCur[0] = load_res_or_file(inst, 248, L"cursors\\k2_sizeall.cur");
-  g_allCur[1] = load_res_or_file(inst, 249, L"cursors\\k3_sizeall.cur");
-  g_upCur[0] = load_res_or_file(inst, 250, L"cursors\\k2_up.cur");
-  g_upCur[1] = load_res_or_file(inst, 251, L"cursors\\k3_up.cur");
-  g_pinCur[0] = load_res_or_file(inst, 252, L"cursors\\k2_pin.cur");
-  g_pinCur[1] = load_res_or_file(inst, 253, L"cursors\\k3_pin.cur");
-  g_personCur[0] = load_res_or_file(inst, 254, L"cursors\\k2_person.cur");
-  g_personCur[1] = load_res_or_file(inst, 255, L"cursors\\k3_person.cur");
-  g_staticCur[2] = load_big_cursor(inst, 260, L"cursors\\k4_static.cur");
-  g_ibeamCur[2] = load_big_cursor(inst, 261, L"cursors\\k4_ibeam.cur");
-  g_handCur[2] = load_big_cursor(inst, 262, L"cursors\\k4_hand.cur");
-  g_helpCur[2] = load_big_cursor(inst, 263, L"cursors\\k4_help.cur");
-  g_noCur[2] = load_big_cursor(inst, 264, L"cursors\\k4_no.cur");
-  g_crossCur[2] = load_big_cursor(inst, 265, L"cursors\\k4_cross.cur");
-  g_sizeweCur[2] = load_big_cursor(inst, 266, L"cursors\\k4_sizewe.cur");
-  g_sizensCur[2] = load_big_cursor(inst, 267, L"cursors\\k4_sizens.cur");
-  g_nwseCur[2] = load_big_cursor(inst, 268, L"cursors\\k4_sizenwse.cur");
-  g_neswCur[2] = load_big_cursor(inst, 269, L"cursors\\k4_sizenesw.cur");
-  g_allCur[2] = load_big_cursor(inst, 270, L"cursors\\k4_sizeall.cur");
-  g_upCur[2] = load_big_cursor(inst, 271, L"cursors\\k4_up.cur");
-  g_pinCur[2] = load_big_cursor(inst, 272, L"cursors\\k4_pin.cur");
-  g_personCur[2] = load_big_cursor(inst, 273, L"cursors\\k4_person.cur");
+static void load_cursor_frames(void) {
+  g_staticCur[0] = load_cur_file(L"cursors\\k2_static.cur");
+  g_staticCur[1] = load_cur_file(L"cursors\\k3_static.cur");
+  g_ibeamCur[0] = load_cur_file(L"cursors\\k2_ibeam.cur");
+  g_ibeamCur[1] = load_cur_file(L"cursors\\k3_ibeam.cur");
+  g_handCur[0] = load_cur_file(L"cursors\\k2_hand.cur");
+  g_handCur[1] = load_cur_file(L"cursors\\k3_hand.cur");
+  g_helpCur[0] = load_cur_file(L"cursors\\k2_help.cur");
+  g_helpCur[1] = load_cur_file(L"cursors\\k3_help.cur");
+  g_noCur[0] = load_cur_file(L"cursors\\k2_no.cur");
+  g_noCur[1] = load_cur_file(L"cursors\\k3_no.cur");
+  g_crossCur[0] = load_cur_file(L"cursors\\k2_cross.cur");
+  g_crossCur[1] = load_cur_file(L"cursors\\k3_cross.cur");
+  g_sizeweCur[0] = load_cur_file(L"cursors\\k2_sizewe.cur");
+  g_sizeweCur[1] = load_cur_file(L"cursors\\k3_sizewe.cur");
+  g_sizensCur[0] = load_cur_file(L"cursors\\k2_sizens.cur");
+  g_sizensCur[1] = load_cur_file(L"cursors\\k3_sizens.cur");
+  g_nwseCur[0] = load_cur_file(L"cursors\\k2_sizenwse.cur");
+  g_nwseCur[1] = load_cur_file(L"cursors\\k3_sizenwse.cur");
+  g_neswCur[0] = load_cur_file(L"cursors\\k2_sizenesw.cur");
+  g_neswCur[1] = load_cur_file(L"cursors\\k3_sizenesw.cur");
+  g_allCur[0] = load_cur_file(L"cursors\\k2_sizeall.cur");
+  g_allCur[1] = load_cur_file(L"cursors\\k3_sizeall.cur");
+  g_upCur[0] = load_cur_file(L"cursors\\k2_up.cur");
+  g_upCur[1] = load_cur_file(L"cursors\\k3_up.cur");
+  g_pinCur[0] = load_cur_file(L"cursors\\k2_pin.cur");
+  g_pinCur[1] = load_cur_file(L"cursors\\k3_pin.cur");
+  g_personCur[0] = load_cur_file(L"cursors\\k2_person.cur");
+  g_personCur[1] = load_cur_file(L"cursors\\k3_person.cur");
+  g_staticCur[2] = load_big_cursor(L"cursors\\k4_static.cur");
+  g_ibeamCur[2] = load_big_cursor(L"cursors\\k4_ibeam.cur");
+  g_handCur[2] = load_big_cursor(L"cursors\\k4_hand.cur");
+  g_helpCur[2] = load_big_cursor(L"cursors\\k4_help.cur");
+  g_noCur[2] = load_big_cursor(L"cursors\\k4_no.cur");
+  g_crossCur[2] = load_big_cursor(L"cursors\\k4_cross.cur");
+  g_sizeweCur[2] = load_big_cursor(L"cursors\\k4_sizewe.cur");
+  g_sizensCur[2] = load_big_cursor(L"cursors\\k4_sizens.cur");
+  g_nwseCur[2] = load_big_cursor(L"cursors\\k4_sizenwse.cur");
+  g_neswCur[2] = load_big_cursor(L"cursors\\k4_sizenesw.cur");
+  g_allCur[2] = load_big_cursor(L"cursors\\k4_sizeall.cur");
+  g_upCur[2] = load_big_cursor(L"cursors\\k4_up.cur");
+  g_pinCur[2] = load_big_cursor(L"cursors\\k4_pin.cur");
+  g_personCur[2] = load_big_cursor(L"cursors\\k4_person.cur");
   /* «Дракон» — обычного размера, как Мечник и Рукавица */
-  g_staticCur[3] = load_res_or_file(inst, 280, L"cursors\\k5_static.cur");
-  g_ibeamCur[3] = load_res_or_file(inst, 281, L"cursors\\k5_ibeam.cur");
-  g_handCur[3] = load_res_or_file(inst, 282, L"cursors\\k5_hand.cur");
-  g_helpCur[3] = load_res_or_file(inst, 283, L"cursors\\k5_help.cur");
-  g_noCur[3] = load_res_or_file(inst, 284, L"cursors\\k5_no.cur");
-  g_crossCur[3] = load_res_or_file(inst, 285, L"cursors\\k5_cross.cur");
-  g_sizeweCur[3] = load_res_or_file(inst, 286, L"cursors\\k5_sizewe.cur");
-  g_sizensCur[3] = load_res_or_file(inst, 287, L"cursors\\k5_sizens.cur");
-  g_nwseCur[3] = load_res_or_file(inst, 288, L"cursors\\k5_sizenwse.cur");
-  g_neswCur[3] = load_res_or_file(inst, 289, L"cursors\\k5_sizenesw.cur");
-  g_allCur[3] = load_res_or_file(inst, 290, L"cursors\\k5_sizeall.cur");
-  g_upCur[3] = load_res_or_file(inst, 291, L"cursors\\k5_up.cur");
-  g_pinCur[3] = load_res_or_file(inst, 292, L"cursors\\k5_pin.cur");
-  g_personCur[3] = load_res_or_file(inst, 293, L"cursors\\k5_person.cur");
+  g_staticCur[3] = load_cur_file(L"cursors\\k5_static.cur");
+  g_ibeamCur[3] = load_cur_file(L"cursors\\k5_ibeam.cur");
+  g_handCur[3] = load_cur_file(L"cursors\\k5_hand.cur");
+  g_helpCur[3] = load_cur_file(L"cursors\\k5_help.cur");
+  g_noCur[3] = load_cur_file(L"cursors\\k5_no.cur");
+  g_crossCur[3] = load_cur_file(L"cursors\\k5_cross.cur");
+  g_sizeweCur[3] = load_cur_file(L"cursors\\k5_sizewe.cur");
+  g_sizensCur[3] = load_cur_file(L"cursors\\k5_sizens.cur");
+  g_nwseCur[3] = load_cur_file(L"cursors\\k5_sizenwse.cur");
+  g_neswCur[3] = load_cur_file(L"cursors\\k5_sizenesw.cur");
+  g_allCur[3] = load_cur_file(L"cursors\\k5_sizeall.cur");
+  g_upCur[3] = load_cur_file(L"cursors\\k5_up.cur");
+  g_pinCur[3] = load_cur_file(L"cursors\\k5_pin.cur");
+  g_personCur[3] = load_cur_file(L"cursors\\k5_person.cur");
   /* «Чёрный кот» — обычного размера, как Мечник, Рукавица и Дракон */
-  g_staticCur[4] = load_res_or_file(inst, 340, L"cursors\\k6_static.cur");
-  g_ibeamCur[4] = load_res_or_file(inst, 341, L"cursors\\k6_ibeam.cur");
-  g_handCur[4] = load_res_or_file(inst, 342, L"cursors\\k6_hand.cur");
-  g_helpCur[4] = load_res_or_file(inst, 343, L"cursors\\k6_help.cur");
-  g_noCur[4] = load_res_or_file(inst, 344, L"cursors\\k6_no.cur");
-  g_crossCur[4] = load_res_or_file(inst, 345, L"cursors\\k6_cross.cur");
-  g_sizeweCur[4] = load_res_or_file(inst, 346, L"cursors\\k6_sizewe.cur");
-  g_sizensCur[4] = load_res_or_file(inst, 347, L"cursors\\k6_sizens.cur");
-  g_nwseCur[4] = load_res_or_file(inst, 348, L"cursors\\k6_sizenwse.cur");
-  g_neswCur[4] = load_res_or_file(inst, 349, L"cursors\\k6_sizenesw.cur");
-  g_allCur[4] = load_res_or_file(inst, 350, L"cursors\\k6_sizeall.cur");
-  g_upCur[4] = load_res_or_file(inst, 351, L"cursors\\k6_up.cur");
-  g_pinCur[4] = load_res_or_file(inst, 352, L"cursors\\k6_pin.cur");
-  g_personCur[4] = load_res_or_file(inst, 353, L"cursors\\k6_person.cur");
+  g_staticCur[4] = load_cur_file(L"cursors\\k6_static.cur");
+  g_ibeamCur[4] = load_cur_file(L"cursors\\k6_ibeam.cur");
+  g_handCur[4] = load_cur_file(L"cursors\\k6_hand.cur");
+  g_helpCur[4] = load_cur_file(L"cursors\\k6_help.cur");
+  g_noCur[4] = load_cur_file(L"cursors\\k6_no.cur");
+  g_crossCur[4] = load_cur_file(L"cursors\\k6_cross.cur");
+  g_sizeweCur[4] = load_cur_file(L"cursors\\k6_sizewe.cur");
+  g_sizensCur[4] = load_cur_file(L"cursors\\k6_sizens.cur");
+  g_nwseCur[4] = load_cur_file(L"cursors\\k6_sizenwse.cur");
+  g_neswCur[4] = load_cur_file(L"cursors\\k6_sizenesw.cur");
+  g_allCur[4] = load_cur_file(L"cursors\\k6_sizeall.cur");
+  g_upCur[4] = load_cur_file(L"cursors\\k6_up.cur");
+  g_pinCur[4] = load_cur_file(L"cursors\\k6_pin.cur");
+  g_personCur[4] = load_cur_file(L"cursors\\k6_person.cur");
 }
 
 static void free_one(HCURSOR *c) {
@@ -5287,6 +5251,8 @@ static void create_settings(HWND owner) {
 #include "file_link_ui.c" /* плитка «Ссылка» кольца Shift: путь к файлу или к папке — в буфер */
 #include "ai_file_ask.c" /* «прочитай / переведи файл» в чате: Tesseract и исполнитель конвертера — после convert.c */
 #include "xlsx_read.c"  /* книга Excel без Excel: zip, inflate, листы, общие строки (пара к xlsx_write.c) */
+#include "cursor_pack.c"
+
 #include "pk_xlsx.c"    /* книга → листы «ЭСИ и ТП»: шаблон — столбец в столбец, своя таблица — как «Вставить» */
 #include "pk_xlsx_ui.c" /* «Из Excel…», книга мышью в окно, «Шаблон Excel…» (после ai_file_ask.c: Excel для .xls) */
 #include "pk_stamp.c" /* чертежи мышью в окно «ЭСИ и ТП»: штамп → строка, сборка → состав (после ai_file_ask.c: PDF) */
@@ -5379,7 +5345,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     apply_theme();
     SendMessageW(g_tbBg, TBM_SETPOS, TRUE, g_alphaFollow);
     SendMessageW(g_tbFg, TBM_SETPOS, TRUE, g_alphaPinned);
-    load_cursor_frames(g_inst);
+    load_cursor_frames();
     update_cursor_buttons();
     round_corners(hwnd);
     layout_children();
