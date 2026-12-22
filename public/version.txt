@@ -1,7 +1,10 @@
-2026122202
-2026.12.22.2
-sha256 8e4f684fbcdf7e6e506d4f079b049da06a672b332cedcc30d56373271335242a
-== 0 signature-rsa-sha256 EvzQhr5/px2Yag0E2V3+CSGXC6g5Rx1MOpdyWwa/Ku5BiGUNU5LHn4E8ROj9HNW9QqpX/aGk/fcjzLfa6/G1uPn0QJI9sw1bz8Qv3biSdfnoGKyKirZ/HHOmB/XWtKb/Fm+ZboHF2y6EoigObXG73Xa/qE9x/mDoTIQ1jKpvL8/JAM6LT7MSlsiHdUXd3hThywMCqn1jSMZbSVRZRxu+BOBox1B/Xdkr6Nu8APfp94JXbAupeS4/gknQCQncwGokP5ZYC8pKcgf4UcsG3EUkkOcJyppVZAnNSJKSIc9ca45nt6RDWE1bhQMs7u+nXvCm6kQcUe2vRcmo1wT8gXbdAVrlei53+J7RP0R4XY4rv4a7PBjlMZxYMfmiBSo/Nm7EIWOEhx3c4L5H5lrP3/5qinr3YW0AlNVMR2S9xCsx60S2NOBuCLI7Fl+3u1hlgeRSY6/UMAseVTf3GBNfmg71xa+LMtVpRsouYvZK5rHObbBhynenphsNzqV8a9VqKWqX
+2026122204
+2026.12.22.4
+sha256 5a8a6ea3a9503307e720d8b7f8f80c95978ba302e6dff7ed184bb6fb7cb62fe9
+== 0 signature-rsa-sha256 Tz12Qm9RQG1zI213bsdKPJefaAWpufsxQdUCWL6WsxzeNce5zyWZv9Vl5CPgxClHj+3xqj+jUHaXwKkkAySHdbBlpDOFcOuk1arSJqPXySkKmf9MxfxmyLlxhbrl+g5IQkJl/MV6uELrhWt/5plpWiDr2sCPdHv4UJK7io/1SdfPsYTqMbnMoBVei4qqzJJLNn/0YMIFDx4EvIBCoJQbzz7qXBtjU8hTm8MNTgmOKa/hJHZdZRJnOP78RTWmqIjgdZpe2JM/3D1hbhvd5CFKf9MLE+/aeXbyALR6ligGmVRpFz88vVVjlMF9kaXGMnI1MknYwGAQclhIu6Kz6NexGq4Zgn3BFNk6//5BVeN4Xx62ixWP120IiXuK0sSlRMupdAd+ESA+FxlhWpXs+KGbnm3Y7CUZ6X/h5+VLhXMOILYC3AitUGbTcpaInpHtIVvs/+TL/cOIywezz9Ezs7B5WpnVKAUD93ozTS6UIBHcdwh6/+62+32grkuRMP0OiYZR
+== 2026.12.22.4
+Уменьшен размер EXE для обновления со старых версий через GitHub API. Все курсоры остаются внутри программы. Уточнены сообщения при ошибках загрузки. Внешний вид можно вернуть через «Настройки → Кастомизация → Вид приложения → Классика».
+
 == 2026.12.22.2
 Новый рабочий стол с заметками, поиском, инженерными инструментами и тестовым построением 3D. В «Настройки → Кастомизация → Вид приложения» выберите «Панель», «У курсора» или «Классика». Выбор сохраняется. К нему можно вернуться через меню значка у часов.
 
